@@ -43,7 +43,10 @@ Repos:
   repair job runs or "Force Refresh Rankings" is pressed on the Admin Parsing page. Stored
   Ulduar kills now equal the server's: Ignis 8, Razorscale 7, XT-002 8, Assembly 6, Kologarn 7,
   Auriaya 7, Freya 6, Hodir 8, Mimiron 9, Thorim 5, Vezax 3, Yogg-Saron 3, Algalon 0 (29 wipes).
-- **Part C step 3 (worldserver with the module change): not started.** Needs a go-ahead.
+- **Part C step 3 (worldserver with the module change): rebuilt by the owner on 10 Oct 2026.**
+  The image built at 17:04 UTC is running, the module loads and its ping to Chronicle succeeds.
+  The new wipe END line is not confirmed in a real log yet: no instance was entered between
+  the restart and the last check (18:11 UTC). The module changes are still uncommitted.
 
 Replay of all 1,994 stored logs (`TestReplayServerLogs`), server pulls that became exactly one
 encounter with the right name and result:

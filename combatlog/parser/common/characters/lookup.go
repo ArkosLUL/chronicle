@@ -188,6 +188,42 @@ func (c *Characters) ExplicitEncounterActive() bool {
 	return c.explicitEncounter
 }
 
+// SetExplicitEncounterActive opens or closes an encounter window for sources
+// that report it without an EncounterBoundary message.
+func (c *Characters) SetExplicitEncounterActive(active bool) {
+	c.explicitEncounter = active
+}
+
+// EndActive ends the current period of the listed characters at m, outside of
+// message processing, and tells the hooks about it.
+func (c *Characters) EndActive(m messages.Message, reason string, state period.EndState, ids ...guid.GUID) {
+	var ended []Character
+	for _, id := range ids {
+		char, ok := c.All.Get(id)
+		if !ok || !char.IsActive() {
+			continue
+		}
+		if state == period.EndStateSlain {
+			char.Died(reason, m)
+		} else if ender, ok := char.(interface {
+			End(string, messages.Message, period.EndState)
+		}); ok {
+			ender.End(reason, m, state)
+		}
+		if !char.IsActive() {
+			ended = append(ended, char)
+		}
+	}
+
+	c.activityChanged = nil
+	if len(ended) == 0 {
+		return
+	}
+	for _, hook := range c.hooks {
+		hook.ActivityChange(m, ended...)
+	}
+}
+
 // TODO: Maybe a "synthetic" boolean should exist on message base. This would
 // allow inserting custom messages for totems/pets that indicate their death/recall.
 // This would have to be returned here to be added to the message stream.

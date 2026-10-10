@@ -128,17 +128,26 @@ In addition to standard combat log lines, Chronicle actively ingests these exten
 9. `SPELL_PERIODIC_DRAIN`
 10. `SPELL_DISPEL`
 11. `SPELL_STOLEN`
+12. `CHRONICLE_UNIT_DESPAWN`
+13. `CHRONICLE_ENCOUNTER_START`
+14. `CHRONICLE_ENCOUNTER_END`
+15. `CHRONICLE_ENCOUNTER_CREDIT`
 
 They are registered in [combatlog/parser/azerothcore/parser.go](/root/chronicle/combatlog/parser/azerothcore/parser.go#L44).
 
+`CHRONICLE_ENCOUNTER_START` and `CHRONICLE_ENCOUNTER_END` decide the boss encounters: one encounter per
+START, a kill when its END has `success = 1`, a wipe otherwise. The boss index names the encounter where
+the instance has a table for it
+([serverencounters.go](/root/chronicle/combatlog/parser/azerothcore/encounters/serverencounters.go)).
+`CHRONICLE_UNIT_DESPAWN` ends a unit's activity without counting as a death, and
+`CHRONICLE_ENCOUNTER_CREDIT` counts as the death of the unit it names. The rules are in
+[serverpull.go](/root/chronicle/combatlog/parser/common/instances/serverpull.go).
+
 Chronicle also accepts these extension events, but currently ignores them:
 
-1. `CHRONICLE_ENCOUNTER_START`
-2. `CHRONICLE_ENCOUNTER_END`
-3. `CHRONICLE_ENCOUNTER_CREDIT`
-4. `CHRONICLE_SPELL_TARGET_RESULT`
-5. `CHRONICLE_LOOT_ITEM`
-6. `CHRONICLE_LOOT_MONEY`
+1. `CHRONICLE_SPELL_TARGET_RESULT`
+2. `CHRONICLE_LOOT_ITEM`
+3. `CHRONICLE_LOOT_MONEY`
 
 Those are no-ops in [combatlog/parser/azerothcore/parser.go](/root/chronicle/combatlog/parser/azerothcore/parser.go#L366).
 
@@ -901,10 +910,10 @@ Good outcome:
 
 The last part of the run is not lost and Chronicle sees one complete merged stream.
 
-### Hook Point 14: Optional Encounter Hooks
+### Hook Point 14: Encounter Hooks
 
 Goal:
-Support future Chronicle use of structured encounter boundaries without blocking current ingestion.
+Give Chronicle the server's own boss pull boundaries and results.
 
 Primary hook family:
 
@@ -912,16 +921,16 @@ Primary hook family:
 
 Module-side checklist:
 
-1. If the module already has reliable encounter start/end/credit signals, it may emit:
-  `CHRONICLE_ENCOUNTER_START`
-  `CHRONICLE_ENCOUNTER_END`
-  `CHRONICLE_ENCOUNTER_CREDIT`
-2. Treat them as optional.
-3. Do not block deployment on these events, because Chronicle currently treats them as no-ops.
+1. Emit `CHRONICLE_ENCOUNTER_START` when a boss state becomes `IN_PROGRESS`.
+2. Emit `CHRONICLE_ENCOUNTER_END` when it leaves `IN_PROGRESS`, with `success = 1` only for `DONE`. Write
+   exactly one END per START.
+3. Emit `CHRONICLE_ENCOUNTER_CREDIT` when kill credit is granted.
+4. Logs without these events still parse. Chronicle then infers boss encounters from unit activity, and a
+   START without an END is closed as a wipe after 60 seconds without fighting.
 
 Good outcome:
 
-The module stays forward-compatible without taking on a fake dependency.
+Every pull is one encounter with the server's result, also for bosses that never die.
 
 ### Minimal Hook Coverage Required
 

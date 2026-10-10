@@ -20,7 +20,9 @@ func New(ctx context.Context, logger *slog.Logger, reg *registry.Registry) *enco
 	return encounters.NewWithInstanceResolver(ctx, logger, func(verbose bool, z zone.Zone, db *unitdb.Units) *instances.Hookable {
 		if reg != nil {
 			if inst := reg.GetInstance(ctx, verbose, z, db, reg.Flavor()); inst != nil {
-				inst.AddHook(&AzerothCoreInstanceHook{ID: inst.Identifier})
+				inst.AddHook(newInstanceHook(inst.Identifier))
+				inst.SetServerEncounterNames(serverEncounterNames[z.MapID])
+				inst.SetMarkerlessBosses(markerlessBosses[z.MapID])
 				return inst
 			}
 		}
@@ -40,9 +42,7 @@ func NewAzerothCoreInstance(ctx context.Context, logger *slog.Logger, db *unitdb
 		Idf:      idf,
 		Rankings: nil,
 		ExtraHooks: []instancehook.Hook{
-			&AzerothCoreInstanceHook{
-				ID: idf,
-			},
+			newInstanceHook(idf),
 		},
 	})
 }
@@ -51,6 +51,18 @@ var _ instancehook.Hook = (*AzerothCoreInstanceHook)(nil)
 
 type AzerothCoreInstanceHook struct {
 	ID *identifier.Identifier
+
+	// defined holds the entries the instance definition already knew before
+	// any unit info was read from the log
+	defined map[uint32]struct{}
+}
+
+func newInstanceHook(idf *identifier.Identifier) *AzerothCoreInstanceHook {
+	defined := make(map[uint32]struct{}, len(idf.HostileEntries()))
+	for entry := range idf.HostileEntries() {
+		defined[entry] = struct{}{}
+	}
+	return &AzerothCoreInstanceHook{ID: idf, defined: defined}
 }
 
 func (a AzerothCoreInstanceHook) ProcessMessage(_ bool, _ uuid.UUID, m messages.Message) error {
@@ -66,9 +78,18 @@ func (a AzerothCoreInstanceHook) ProcessMessage(_ bool, _ uuid.UUID, m messages.
 		}
 
 		identity, known := a.ID.HostileEntries()[entry]
+		if _, defined := a.defined[entry]; defined {
+			// The definition wins over the server here. Unit info is taken once,
+			// from one player's side, so it is wrong for units that change
+			// sides (Sara, Sif), and its boss flag also covers adds.
+			if identity.Name == "" && msg.Name != "" {
+				identity.Name = msg.Name
+				a.ID.AddEntryId(entry, identity)
+			}
+			return nil
+		}
+
 		if known {
-			// Preserve configured encounter names and custom encounter functions,
-			// while preferring server-reported classification metadata.
 			identity.Affiliation = msg.Affiliation
 			if msg.Name != "" {
 				identity.Name = msg.Name

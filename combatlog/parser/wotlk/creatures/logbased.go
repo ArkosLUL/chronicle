@@ -23,9 +23,11 @@ func NewLogBasedCharacter(id guid.GUID, all *characters.Characters) *LogBased {
 }
 
 func (c *LogBased) Process(m messages.Message) error {
-	// Timeouts should be checked on every timestamp
+	// Timeouts should be checked on every timestamp. Not inside a server
+	// reported pull: combat enter is logged once, so a boss that idles for a
+	// phase could never rejoin its own fight.
 	cur, ok := c.Activity.Current()
-	if ok {
+	if ok && !c.Lookup().ExplicitEncounterActive() {
 		cur.HandleTimeout(m.Date())
 	}
 
@@ -38,6 +40,22 @@ func (c *LogBased) Process(m messages.Message) error {
 	case *messages.UnitEvade:
 		if msg.UnitGUID == c.ID() {
 			c.End("evade", m, period.EndStateReset)
+		}
+		return nil
+	case *messages.UnitDespawn:
+		if msg.UnitGUID == c.ID() {
+			c.End("despawn", m, period.EndStateReset)
+			return nil
+		}
+		owner, ok := c.Owner()
+		if ok && owner == msg.UnitGUID {
+			c.End("owner despawn", m, period.EndStateReset)
+		}
+		return nil
+	case *messages.EncounterCredit:
+		// bosses that yield instead of dying only ever get the credit line
+		if msg.UnitGUID == c.ID() && !c.ID().IsPlayer() {
+			c.Died("encounter credit", m)
 		}
 		return nil
 	case *messages.Slain:

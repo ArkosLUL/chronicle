@@ -104,6 +104,13 @@ type Hookable struct {
 	pendingCloseAt time.Time
 	lastMessage    messages.Message
 
+	// serverPull is the pull the server currently reports as in progress, and
+	// closedPull the last one that ended without an END line. See serverpull.go.
+	serverPull           *serverPull
+	closedPull           *closedServerPull
+	serverEncounterNames map[uint32]string
+	markerlessBosses     map[uint32]uint32
+
 	// finalized references
 	g                *armory.Tracker
 	p                *participants.Tracker
@@ -521,6 +528,12 @@ func (h *Hookable) process(m messages.Message) (finalError error) {
 	if err := h.settlePendingClose(m); err != nil {
 		return fmt.Errorf("closing fight at encounter end: %w", err)
 	}
+	if err := h.trackServerPull(m); err != nil {
+		return fmt.Errorf("tracking server-reported pull: %w", err)
+	}
+	if err := h.trackMarkerlessBoss(m); err != nil {
+		return fmt.Errorf("tracking marker-less boss: %w", err)
+	}
 
 	switch msg := m.(type) {
 	case *messages.EncounterBoundary:
@@ -789,86 +802,6 @@ func (h *Hookable) FightDetectionHandler(m messages.Message) (func() error, erro
 	return nil, nil
 }
 
-// encounterEndGrace is how long a closing boundary waits for the kill to finish
-// landing in the log.
-//
-// AzerothCore reports the end of an encounter when it grants kill credit, which
-// precedes the boss's UNIT_DIED by a few tens of milliseconds. Cutting on the
-// boundary itself put the death in the following fight, so the boss encounter
-// recorded no kill at all.
-const encounterEndGrace = 500 * time.Millisecond
-
-// applyEncounterBoundary handles an authoritative encounter boundary.
-//
-// Both edges of a boss encounter are cut: the opening one so trash that was
-// already being fought becomes its own fight, and the closing one so trash
-// pulled during the fight, or adds left alive afterwards, do not extend it. The
-// opening cut is immediate; the closing cut waits out encounterEndGrace.
-func (h *Hookable) applyEncounterBoundary(msg *messages.ChronicleEncounterBoundary) error {
-	if !msg.Start {
-		h.pendingClose = msg
-		h.pendingCloseAt = msg.Date().Add(encounterEndGrace)
-		return nil
-	}
-
-	// An encounter starting while a close is still pending means the grace never
-	// elapsed; cut at the boundary that was waiting rather than dropping it.
-	if h.pendingClose != nil {
-		if err := h.cutFight(h.pendingClose, nil); err != nil {
-			return err
-		}
-	}
-
-	return h.cutFight(msg, nil)
-}
-
-// settlePendingClose applies a deferred closing boundary once the grace has
-// elapsed, ending the fight at the last message that arrived within it.
-func (h *Hookable) settlePendingClose(m messages.Message) error {
-	if h.pendingClose == nil || !m.Date().After(h.pendingCloseAt) {
-		return nil
-	}
-	return h.cutFight(h.pendingClose, h.lastMessage)
-}
-
-// cutFight closes the fight in progress at an authoritative boundary and records
-// that boundary as the floor for the next fight. When endAt is set the fight
-// ends there instead of on the boundary itself, which keeps events that trail
-// the boundary — a boss dying just after kill credit — inside the fight.
-func (h *Hookable) cutFight(boundary *messages.ChronicleEncounterBoundary, endAt messages.Message) error {
-	h.pendingClose = nil
-
-	at := &period.Moment{
-		Timestamp: boundary,
-		Reason:    "server-reported encounter boundary",
-	}
-
-	end := at
-	if endAt != nil && endAt.Date().After(boundary.Date()) {
-		end = &period.Moment{
-			Timestamp: endAt,
-			Reason:    "last event after server-reported encounter end",
-		}
-	}
-
-	if h.currentFight.active() {
-		for _, hook := range h.hooks {
-			hook.FightEnded(h.currentFight.EncounterID, boundary)
-		}
-		h.currentFight.End = end
-		if err := h.finalizeFight(); err != nil {
-			return fmt.Errorf("closing fight at boundary: %w", err)
-		}
-	} else {
-		// Nothing to close, but drop the empty shell so the next fight picks up
-		// the new floor.
-		h.currentFight = nil
-	}
-
-	h.fightFloor = end
-	return nil
-}
-
 // periodsWithin selects the periods overlapping [start, end], truncated to it.
 //
 // period.PeriodsDuring keeps only periods wholly inside the window and rejects
@@ -1060,13 +993,15 @@ func (h *Hookable) fightEncounter(fight encounter.Fight) (encounter.Encounter, e
 		enc.Name = fight.AuthoritativeName
 		enc.Type = types.EncounterTypeBOSS
 		enc.Boss = true
-		if fight.AuthoritativeSuccess != nil {
-			if *fight.AuthoritativeSuccess {
-				enc.KillType = encounter.KillTypeClean
-				enc.Remaining = []guid.GUID{}
-			} else {
-				enc.KillType = encounter.KillTypeWipe
-			}
+	}
+	// A server-side log can report the result of a pull whose encounter it
+	// has no name for.
+	if fight.AuthoritativeSuccess != nil {
+		if *fight.AuthoritativeSuccess {
+			enc.KillType = encounter.KillTypeClean
+			enc.Remaining = []guid.GUID{}
+		} else {
+			enc.KillType = encounter.KillTypeWipe
 		}
 	}
 

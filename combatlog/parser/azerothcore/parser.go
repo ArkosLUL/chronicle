@@ -389,8 +389,8 @@ func (p *Parser) parseSpellInterrupt(ts time.Time, m *wotlk.Matched, _ string) (
 // messages.EncounterCredit so the instance tracker can close active boss fights
 // even when AzerothCore does not emit a UNIT_DIED for the boss.
 //
-// Fields: mapId, instanceId, encounterSlot, creatureEntry, creditType,
-// encounterID, "encounterName", durationSecs, unitGuid, "unitName"
+// Fields: mapId, instanceId, creditType, creditEntry, difficulty,
+// encounterDbcId, "encounterName", dungeonCompleted, unitGuid, "unitName"
 func (p *Parser) parseEncounterCredit(ts time.Time, m *wotlk.Matched, _ string) ([]messages.Message, error) {
 	_ = m.Int32()
 	_ = m.Int32()
@@ -550,11 +550,9 @@ func (p *Parser) parseUnitDespawn(ts time.Time, m *wotlk.Matched, _ string) ([]m
 		return nil, nil
 	}
 	return []messages.Message{
-		&messages.Slain{
+		&messages.UnitDespawn{
 			MessageBase: messages.Base(ts),
-			Victim:      victim,
-			Killer:      nil,
-			Attribution: nil,
+			UnitGUID:    victim,
 		},
 	}, nil
 }

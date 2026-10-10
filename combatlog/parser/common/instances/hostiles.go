@@ -1,6 +1,8 @@
 package instances
 
 import (
+	"maps"
+
 	"github.com/Emyrk/chronicle/combatlog/parser/common/encounter"
 	"github.com/Emyrk/chronicle/combatlog/parser/common/identifier"
 	"github.com/Emyrk/chronicle/combatlog/parser/types"
@@ -43,7 +45,7 @@ func FromMaps(m ...map[uint32]identifier.Identity) func() *identifier.Identifier
 		}
 	}
 	return func() *identifier.Identifier {
-		return identifier.NewIdentifier(merged)
+		return identifier.NewIdentifier(maps.Clone(merged))
 	}
 }
 
@@ -53,9 +55,11 @@ func FromMapFunc(f func(fl database.WoWFlavor) map[uint32]Identity) func(fl data
 	}
 }
 
+// FromMap hands every instance its own copy. Server-side logs write unit info
+// into the identifier while parsing, and parses run concurrently.
 func FromMap(m map[uint32]identifier.Identity) func(flavor database.WoWFlavor) *identifier.Identifier {
 	return func(flavor database.WoWFlavor) *identifier.Identifier {
-		return identifier.NewIdentifier(m)
+		return identifier.NewIdentifier(maps.Clone(m))
 	}
 }
 

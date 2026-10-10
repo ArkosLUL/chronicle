@@ -822,6 +822,16 @@ type UnitEvade struct {
 func (u UnitEvade) Affects() []guid.GUID { return []guid.GUID{u.UnitGUID} }
 func (*UnitEvade) isMessage()            {}
 
+// UnitDespawn is emitted when a creature is removed from the world while it is
+// still alive. It is not a death: bosses despawn on a reset too.
+type UnitDespawn struct {
+	MessageBase
+	UnitGUID guid.GUID
+}
+
+func (u UnitDespawn) Affects() []guid.GUID { return []guid.GUID{u.UnitGUID} }
+func (*UnitDespawn) isMessage()            {}
+
 // UnitCombatEnter is emitted when a unit enters combat with another unit.
 type UnitCombatEnter struct {
 	MessageBase

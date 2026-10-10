@@ -35,7 +35,15 @@ Repos:
   was not run, the host has no Go toolchain and the checks ran in Docker containers.
 - **Part B (module): edited, not built.** The changes are in the module's working tree,
   uncommitted, next to the owner's earlier uncommitted edits.
-- **Part C (deploy, re-parse): not started.** Needs a go-ahead.
+- **Part C steps 1 and 2 (app deploy, re-parse): done on 10 Oct 2026.** The app runs build
+  `v1.0.9+50527908`. All 260 log groups with parsed raids were re-parsed with
+  `chronicled resync --execute --limit=0 --workers=4 --target-version=v1.0.9
+  --remote-url=http://localhost:4000` inside the app container (260 succeeded, 0 failed). That
+  command cannot queue the ranking-run refresh, so `ranking_runs` is empty until the daily
+  repair job runs or "Force Refresh Rankings" is pressed on the Admin Parsing page. Stored
+  Ulduar kills now equal the server's: Ignis 8, Razorscale 7, XT-002 8, Assembly 6, Kologarn 7,
+  Auriaya 7, Freya 6, Hodir 8, Mimiron 9, Thorim 5, Vezax 3, Yogg-Saron 3, Algalon 0 (29 wipes).
+- **Part C step 3 (worldserver with the module change): not started.** Needs a go-ahead.
 
 Replay of all 1,994 stored logs (`TestReplayServerLogs`), server pulls that became exactly one
 encounter with the right name and result:
@@ -279,11 +287,16 @@ instance load with saved states writes nothing (`InstanceScript.cpp:507-520`).
 
 1. Chronicle: rebuild and restart the app container from the Chronicle repo
    (`docker compose -f compose.yml up --build -d app`). This also clears about 4,700 defunct
-   `zcat` entries the investigation left in `chronicle-app-1`.
-2. Re-parse Ulduar: Admin, Logs (`/admin/logs`), filter Ulduar, "Select all visible logs",
-   "Reparse Selected", 50 per page (`POST /api/v1/admin/logs/reparse`, `api/admin.go:598`).
-   `make resync` and the outdated-instances page do not work here because the compose build
-   stamps the parser version as `docker`.
+   `zcat` entries the investigation left in `chronicle-app-1`. Compose also recreates the
+   Postgres, SpiceDB and OCR containers when their definition changed since they were created;
+   data stays in the named volumes.
+2. Re-parse. Either Admin, Logs (`/admin/logs`), "Select all visible logs", "Reparse Selected",
+   50 per page (`POST /api/v1/admin/logs/reparse`, `api/admin.go:598`), or without a login:
+   build the image with `GIT_TAG` set to the repo's latest tag and `GIT_COMMIT` to the commit
+   (the default stamp `docker` is not a version the resync command can compare), then run
+   `chronicled resync --execute --limit=0 --target-version=<tag> --remote-url=http://localhost:4000`
+   inside the app container. It only picks log groups that already have parsed instances, and
+   it does not refresh `ranking_runs` (see Status).
 3. Module: from the AzerothCore repo `docker compose build ac-worldserver`, then
    `docker stop -t 90 ac-worldserver` and `docker compose up -d --no-deps ac-worldserver`. The
    90 s lets the module finish uploads. This disconnects players. Keep Chronicle running.

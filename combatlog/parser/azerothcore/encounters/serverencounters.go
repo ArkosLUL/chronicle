@@ -20,6 +20,13 @@ var serverEncounterNames = map[uint32]map[uint32]string{
 		12: "Yogg-Saron",
 		13: "Algalon the Observer",
 	},
+	649: {
+		0: "Northrend Beasts",
+		1: "Lord Jaraxxus",
+		2: "Faction Champions",
+		3: "Twin Val'kyr",
+		4: "Anub'arak",
+	},
 }
 
 // markerlessBosses lists boss entries whose script never reports a pull, with

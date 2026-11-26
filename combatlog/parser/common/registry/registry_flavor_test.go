@@ -293,6 +293,27 @@ func instanceDetailByName(t *testing.T, reg *Registry, name string) InstanceDeta
 	return InstanceDetail{}
 }
 
+func TestWrathRaidsRecordDPSRankings(t *testing.T) {
+	t.Parallel()
+
+	flavor := database.WoWFlavor{database.FlavorWrath}
+	reg := RegistryForFlavor(nil, flavor)
+	for _, name := range []string{
+		"Vault of Archavon",
+		"Obsidian Sanctum",
+		"Eye of Eternity",
+		"Ruby Sanctum",
+		"Trial of the Crusader",
+		"Icecrown Citadel",
+		"Ulduar",
+	} {
+		entry := reg.EntryByName(name)
+		require.NotNil(t, entry, name)
+		require.NotNil(t, entry.commonFactory.FlavoredRankings, name)
+		require.NotNil(t, entry.commonFactory.FlavoredRankings(flavor), name)
+	}
+}
+
 func intPtr(value int) *int {
 	return &value
 }

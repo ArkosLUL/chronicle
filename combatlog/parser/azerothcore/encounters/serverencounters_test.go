@@ -24,6 +24,13 @@ func TestUlduarServerEncounterNamesAreTheProgressionBosses(t *testing.T) {
 	require.ElementsMatch(t, wotlkinstances.UlduarProgressionBosses(nil), names)
 }
 
+func TestTrialOfTheCrusaderServerEncounterNamesAreTheProgressionBosses(t *testing.T) {
+	t.Parallel()
+
+	names := slices.Collect(maps.Values(ServerEncounterNames(649)))
+	require.ElementsMatch(t, wotlkinstances.TrialOfTheCrusaderProgressionBosses(nil), names)
+}
+
 func TestInstanceDefinitionWinsOverServerUnitInfo(t *testing.T) {
 	t.Parallel()
 

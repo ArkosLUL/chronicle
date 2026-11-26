@@ -14,6 +14,10 @@ import (
 	"github.com/Emyrk/chronicle/database"
 )
 
+func dpsOnlyRankings(database.WoWFlavor) *rankings.Rankings {
+	return &rankings.Rankings{}
+}
+
 // VoAHostiles returns creature entry IDs for Vault of Archavon (map 4603).
 // Includes both 10-man and 25-man NPC IDs where they differ.
 func VoAHostiles() map[uint32]instances.Identity {
@@ -47,11 +51,12 @@ func VoAHostiles() map[uint32]instances.Identity {
 }
 
 var VoAFactory = &instances.CommonFactory{
-	Name:      "Vault of Archavon",
-	Category:  instances.InstanceCategoryRaid,
-	ZoneNames: []string{"vault of archavon"},
-	MapIDs:    []uint32{624},
-	Hostiles:  instances.FromMap(VoAHostiles()),
+	Name:             "Vault of Archavon",
+	Category:         instances.InstanceCategoryRaid,
+	ZoneNames:        []string{"vault of archavon"},
+	MapIDs:           []uint32{624},
+	Hostiles:         instances.FromMap(VoAHostiles()),
+	FlavoredRankings: dpsOnlyRankings,
 }
 
 // ObsidianSanctumHostiles returns creature entry IDs for The Obsidian Sanctum (zone 4493).
@@ -79,11 +84,12 @@ func ObsidianSanctumHostiles() map[uint32]instances.Identity {
 }
 
 var ObsidianSanctumFactory = &instances.CommonFactory{
-	Name:      "Obsidian Sanctum",
-	Category:  instances.InstanceCategoryRaid,
-	ZoneNames: []string{"the obsidian sanctum"},
-	MapIDs:    []uint32{615},
-	Hostiles:  instances.FromMap(ObsidianSanctumHostiles()),
+	Name:             "Obsidian Sanctum",
+	Category:         instances.InstanceCategoryRaid,
+	ZoneNames:        []string{"the obsidian sanctum"},
+	MapIDs:           []uint32{615},
+	Hostiles:         instances.FromMap(ObsidianSanctumHostiles()),
+	FlavoredRankings: dpsOnlyRankings,
 }
 
 func onyxiaZoneName(ctx context.Context, z zone.Zone, fl database.WoWFlavor) string {
@@ -242,11 +248,12 @@ func EyeOfEternityHostiles() map[uint32]instances.Identity {
 }
 
 var EyeOfEternityFactory = &instances.CommonFactory{
-	Name:      "Eye of Eternity",
-	Category:  instances.InstanceCategoryRaid,
-	ZoneNames: []string{"the eye of eternity", "eye of eternity"},
-	MapIDs:    []uint32{616},
-	Hostiles:  instances.FromMap(EyeOfEternityHostiles()),
+	Name:             "Eye of Eternity",
+	Category:         instances.InstanceCategoryRaid,
+	ZoneNames:        []string{"the eye of eternity", "eye of eternity"},
+	MapIDs:           []uint32{616},
+	Hostiles:         instances.FromMap(EyeOfEternityHostiles()),
+	FlavoredRankings: dpsOnlyRankings,
 	Preprocessors: func() []instancehook.Preprocessor {
 		return []instancehook.Preprocessor{&malygosDamageCredit{}}
 	},
@@ -276,11 +283,12 @@ func RubySanctumHostiles() map[uint32]instances.Identity {
 }
 
 var RubySanctumFactory = &instances.CommonFactory{
-	Name:      "Ruby Sanctum",
-	Category:  instances.InstanceCategoryRaid,
-	ZoneNames: []string{"the ruby sanctum", "ruby sanctum"},
-	MapIDs:    []uint32{724},
-	Hostiles:  instances.FromMap(RubySanctumHostiles()),
+	Name:             "Ruby Sanctum",
+	Category:         instances.InstanceCategoryRaid,
+	ZoneNames:        []string{"the ruby sanctum", "ruby sanctum"},
+	MapIDs:           []uint32{724},
+	Hostiles:         instances.FromMap(RubySanctumHostiles()),
+	FlavoredRankings: dpsOnlyRankings,
 }
 
 // TrialOfTheCrusaderHostiles returns creature entry IDs for Trial of the Crusader (map 649).
@@ -330,12 +338,24 @@ func TrialOfTheCrusaderHostiles() map[uint32]instances.Identity {
 	return hostile
 }
 
+func TrialOfTheCrusaderProgressionBosses(database.WoWFlavor) []string {
+	return []string{
+		"Northrend Beasts",
+		"Lord Jaraxxus",
+		"Faction Champions",
+		"Twin Val'kyr",
+		"Anub'arak",
+	}
+}
+
 var TrialOfTheCrusaderFactory = &instances.CommonFactory{
-	Name:      "Trial of the Crusader",
-	Category:  instances.InstanceCategoryRaid,
-	ZoneNames: []string{"trial of the crusader", "trial of the grand crusader"},
-	MapIDs:    []uint32{649},
-	Hostiles:  instances.FromMap(TrialOfTheCrusaderHostiles()),
+	Name:              "Trial of the Crusader",
+	Category:          instances.InstanceCategoryRaid,
+	ZoneNames:         []string{"trial of the crusader", "trial of the grand crusader"},
+	MapIDs:            []uint32{649},
+	Hostiles:          instances.FromMap(TrialOfTheCrusaderHostiles()),
+	ProgressionBosses: TrialOfTheCrusaderProgressionBosses,
+	FlavoredRankings:  dpsOnlyRankings,
 }
 
 // IcecrownCitadelHostiles returns the major boss creature entry IDs for Icecrown Citadel (map 631).
@@ -438,11 +458,12 @@ func IcecrownCitadelHostiles() map[uint32]instances.Identity {
 }
 
 var IcecrownCitadelFactory = &instances.CommonFactory{
-	Name:      "Icecrown Citadel",
-	Category:  instances.InstanceCategoryRaid,
-	ZoneNames: []string{"icecrown citadel"},
-	MapIDs:    []uint32{631},
-	Hostiles:  instances.FromMap(IcecrownCitadelHostiles()),
+	Name:             "Icecrown Citadel",
+	Category:         instances.InstanceCategoryRaid,
+	ZoneNames:        []string{"icecrown citadel"},
+	MapIDs:           []uint32{631},
+	Hostiles:         instances.FromMap(IcecrownCitadelHostiles()),
+	FlavoredRankings: dpsOnlyRankings,
 }
 
 // UlduarHostiles returns creature entry IDs for Ulduar (map 603).
